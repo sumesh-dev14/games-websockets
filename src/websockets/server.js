@@ -60,7 +60,7 @@ function broadcastToMatchSubscribers(matchId, data) {
 
 // handling errors 
 
-function handleMessage(socket, data){
+function handleMessage(socket, data) {
   let message;
   try {
     message = JSON.parse(data.toString());
@@ -68,17 +68,33 @@ function handleMessage(socket, data){
     sendJSON(socket, {type: "error", message: "Invalid JSON format"});
     return;
   }
-  if (message?.type === "subscribe" && Number.isInteger(message.matchId)){
+
+  if (!message || typeof message !== "object" || Array.isArray(message)) {
+    sendJSON(socket, { type: "error", message: "Message must be a JSON object" });
+    return;
+  }
+
+  if (message.type !== "subscribe" && message.type !== "unsubscribe") {
+    sendJSON(socket, { type: "error", message: "Unsupported message type" });
+    return;
+  }
+
+  if (!Number.isSafeInteger(message.matchId) || message.matchId <= 0) {
+    sendJSON(socket, { type: "error", message: "matchId must be a positive integer" });
+    return;
+  }
+
+  if (message.type === "subscribe") {
     subscribe(message.matchId, socket);
     socket.subscriptions.add(message.matchId);
     sendJSON(socket, {type: "subscribed", matchId: message.matchId});
     return;
   }
-  if (message?.type === "unsubscribe" && Number.isInteger(message.matchId)){
+
+  if (message.type === "unsubscribe") {
     unsubscribe(message.matchId, socket);
     socket.subscriptions.delete(message.matchId);
     sendJSON(socket, {type: "unsubscribed", matchId: message.matchId});
-    return;
   }
 }
 

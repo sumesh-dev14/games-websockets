@@ -5,8 +5,8 @@ import {
 } from "../validation/matches.js";
 import { db } from "../db/db.js";
 import { matches } from "../db/schema.js";
-import { getMatchStatus } from "../utils/match-status.js";
-import { desc } from "drizzle-orm";
+import { getMatchStatus, syncMatchStatus } from "../utils/match-status.js";
+import { desc, eq } from "drizzle-orm";
 
 export const matchRoutes = Router();
 
@@ -25,6 +25,17 @@ matchRoutes.get("/", async (req, res) => {
       .from(matches)
       .limit(limit)
       .orderBy(desc(matches.createdAt));
+
+    await Promise.all(
+      data.map((match) =>
+        syncMatchStatus(match, async (status) => {
+          await db
+            .update(matches)
+            .set({ status })
+            .where(eq(matches.id, match.id));
+        }),
+      ),
+    );
 
     return res.status(200).json({
       data,

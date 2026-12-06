@@ -82,13 +82,23 @@ const paramsParsed = matchIdParamSchema.safeParse({
       .returning();
 
     // Broadcast the new commentary event to WebSocket subscribers
-    if(res.app.locals.broadcastCommentary){
-      res.app.locals.broadcastCommentary(event.matchId, event);
+    try {
+      if (res.app.locals.broadcastCommentary) {
+        res.app.locals.broadcastCommentary(event.matchId, event);
+      }
+    } catch (broadcastError) {
+      const logger = res.app.locals.logger || console;
+      logger.error("Error broadcasting commentary:", broadcastError);
     }
     return res.status(201).json({
       data: event,
     });
   } catch (error) {
+    if (error?.code === "23503" || error?.cause?.code === "23503") {
+      return res.status(404).json({
+        error: "match not found",
+      });
+    }
     console.error("Error creating commentary:", error);
     return res.status(500).json({
       error: "failed to create commentary",
